@@ -66,6 +66,19 @@ func (m Model) buildListContent() (string, int) {
 			// "md shows no sessions but tmux list-sessions has them" class of bug).
 			text = "Session list failed to load:\n" + m.err.Error() + "\n\n(retrying automatically every 5s)"
 		}
+
+		// "n" (new session) and "/" (filter) are reachable regardless of session count — without
+		// this, pressing them while the list is empty silently switches mode (the key handler
+		// doesn't check len(m.sessions)) but the input box this function used to return early
+		// before ever rendering stayed invisible, so every further keystroke — including q/ctrl+c
+		// to quit — just typed into an input the user couldn't see, looking exactly like a freeze.
+		switch m.mode {
+		case modeNewSession:
+			return m.theme.Empty.Render(text) + "\n\n" + m.renderInlineInput("  new session: "), 0
+		case modeFilter:
+			return m.theme.Empty.Render(text) + "\n\n" + m.renderInlineInput("  filter: "), 0
+		}
+
 		msg := m.theme.Empty.Render(text)
 		return lipgloss.Place(m.viewport.Width, m.viewport.Height, lipgloss.Center, lipgloss.Center, msg), 0
 	}
